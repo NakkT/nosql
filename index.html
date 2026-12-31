@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How NoSQL works</title>
 <meta name="description" content="An interactive page that shows how a NoSQL document database works: search and change records, see why indexes are fast, and crash simulated servers.">
@@ -137,4 +137,4 @@ dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;marg
 <p style="margin-top:28px;color:var(--soft)">The other kinds of NoSQL database are key-value, wide-column and graph. This page is a simulation with made-up data: it runs only in your browser, and nothing is sent to a real server.</p>
 </section>
 
-<script src="nosql.js"></script></body></html>
+<script type="module" src="boot.js" data-py="queries.py nosql.py" data-main="nosql"></script></body></html>
