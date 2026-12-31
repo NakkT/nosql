@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How NoSQL works</title>
+<meta name="description" content="An interactive page that shows how a NoSQL document database works: search and change records, see why indexes are fast, and crash simulated servers.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eafaf2);--soft:light-dark(#4b5650,#a5bcb0);--mist:light-dark(#eafaf2,#0f2319);--line:light-dark(#c4d8cd,#2b4a3a);--band:light-dark(#00a862,#00573a);--on:light-dark(#0b0b10,#f2fff8);--mark:light-dark(#007a47,#3ddc97);--card:light-dark(#fff,#07130d);--off:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4vw,64px) max(5vw,16px,calc((100vw - 1240px)/2))}
+.green{background:var(--band);color:var(--on)}.mist{background:var(--mist)}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:20px;line-height:1.25}
+p{max-width:68ch;margin:12px 0 0}
+pre,code,.mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:14px}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:6px}
+button{cursor:pointer;padding:6px 14px;border:1.5px solid currentColor;background:none}
+button:hover:not(:disabled),button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+label{font-weight:600}
+input[type=text],input[type=number]{border:1.5px solid var(--ink);background:var(--card);color:var(--ink);padding:6px 12px}
+#filter{width:100%;margin-top:6px;font-family:ui-monospace,Consolas,Menlo,monospace}
+.docs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.docs pre,.two pre{margin:0;padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.docs pre{border:2px solid color-mix(in srgb,var(--on) 45%,transparent)}
+.docs pre.hit{background:var(--card);color:var(--ink);border-color:var(--card)}
+.docs b{display:block;font:600 14px Inter,system-ui,sans-serif;margin-bottom:6px}
+.new{background:light-dark(#b9f2d6,#00573a);font-weight:600}
+.say{font-weight:600;min-height:3.1em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin-top:24px}
+.two pre{background:var(--mist);margin-top:12px}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
+th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line)}
+td:empty{background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 8px)}
+canvas{width:100%;aspect-ratio:2;display:block;margin-top:12px}
+.big{font:500 clamp(34px,5vw,52px)/1 "Space Grotesk",system-ui,sans-serif;display:block;margin-top:6px}
+input[type=range]{flex:1 1 200px;accent-color:var(--mark)}
+#wires{display:block;width:100%;height:56px}
+#wires path{fill:none;stroke:color-mix(in srgb,var(--on) 35%,transparent);stroke-width:2;vector-effect:non-scaling-stroke}
+#wires path.hot{stroke:var(--on);stroke-width:5}
+.app{width:max-content;max-width:100%;margin:24px auto 0;padding:10px 20px;background:var(--on);color:var(--band);border-radius:8px;font-weight:600;text-align:center}
+.shards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,24px)}
+.shards h3{text-align:center;margin-bottom:8px}
+.node{background:var(--card);color:var(--ink);border-radius:8px;padding:clamp(8px,1.4vw,16px);margin-bottom:10px;border:3px solid transparent}
+.node.hot{border-color:var(--on)}
+.node.down{background:none;color:var(--on);border:3px dashed var(--on)}
+.node header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:14px}
+.node header b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0;min-height:52px;align-content:flex-start}
+.chips i{font:13px/22px ui-monospace,Consolas,monospace;width:25px;text-align:center;background:var(--mist);border-radius:4px;color:var(--ink)}
+.chips i.ship{box-shadow:inset 0 -4px var(--mark)}.chips i.sel{background:var(--ink);color:var(--bg)}
+.node button{width:100%;padding:4px;font-size:14px}
+#log{margin-top:14px;background:var(--on);color:var(--band);border-radius:8px;padding:16px;min-height:8.5em}
+#log p{margin:8px 0 0;max-width:80ch;color:light-dark(#fff,#06291b)}#log code{color:light-dark(#8ff0c2,#00573a);overflow-wrap:anywhere}
+#num{width:84px}
+ul{padding-inline-start:20px;margin:12px 0 0}li{margin-bottom:8px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin:20px 0 0}dt{font-weight:600}dd{margin:2px 0 0;color:var(--soft)}
+@media(max-width:900px){.docs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.two,dl{grid-template-columns:minmax(0,1fr)}.docs{gap:8px}.docs pre{padding:9px;font-size:13px}th,td{padding:8px 4px;font-size:14px}}
+</style></head><body>
+
+<section class="band green">
+<h1>How NoSQL works</h1>
+<p>A NoSQL database keeps information without the fixed rows and columns of a traditional one. This page simulates the document kind, the style MongoDB uses. Below is a collection of four users. Pick a search and see which documents match.</p>
+<div class="row" id="presets"></div>
+<div style="margin-top:14px"><label for="filter">Filter (you can edit it)</label><input type="text" id="filter" spellcheck="false" autocomplete="off"></div>
+<p class="say" id="found" aria-live="polite"></p>
+<div class="docs" id="docs"></div>
+<h3 style="margin-top:24px">Now change the documents that match</h3>
+<div class="row" id="changes"></div>
+<p id="changed" aria-live="polite">An update names only the fields to change. Everything else in the document stays as it was.</p>
+</section>
+
+<section class="band">
+<h2>A table needs the same columns for everyone. A document doesn't.</h2>
+<div class="two">
+<div><h3>As a table (SQL)</h3>
+<table><thead><tr><th>id<th>name<th>age<th>city<th>email</thead><tbody>
+<tr><td>1</td><td>Ana</td><td>34</td><td>Lisbon</td><td></td></tr>
+<tr><td>2</td><td>Ben</td><td>27</td><td>Boston</td><td></td></tr>
+<tr><td>3</td><td>Chloe</td><td>41</td><td>Lisbon</td><td></td></tr>
+<tr><td>4</td><td>Dev</td><td>19</td><td></td><td>dev@example.com</td></tr></tbody></table>
+<p>You choose the columns first. People without a value leave a gap, and Ana's list of tags would usually go in a second table.</p></div>
+<div><h3>As documents (NoSQL)</h3>
+<pre>{ "_id": 1, "name": "Ana", "age": 34,
+  "address": { "city": "Lisbon" },
+  "tags": ["admin", "python"] }
+
+{ "_id": 4, "name": "Dev", "age": 19,
+  "email": "dev@example.com" }</pre>
+<p>Each document holds only what it needs, with lists and nested parts inside. The catch is that your program must cope when a field is missing.</p></div>
+</div></section>
+
+<section class="band mist">
+<h2>An index saves the database from reading everything</h2>
+<p>Each dot is one of 10,000 log entries, shared among 100 users. Dark dots were read during the search, and pale dots were skipped. The larger squares are the entries that match.</p>
+<div class="row"><label for="user">Find entries of <span id="uname"></span></label><input type="range" id="user" min="0" max="99" value="42"></div>
+<div class="two">
+<div><h3>Without an index</h3><span class="big">10,000 read</span><canvas id="c0" role="img" aria-label="All 10,000 dots are dark: every entry was read"></canvas></div>
+<div><h3>With an index on user</h3><span class="big">100 read</span><canvas id="c1" role="img" aria-label="Only 100 dots are dark: just the matching entries were read"></canvas></div>
+</div>
+<p>Both searches find the same 100 entries. Like the index of a book, a database index lists where each value is. It costs some memory, and every write has to update it. SQL databases use indexes too.</p>
+</section>
+
+<section class="band green">
+<h2>Many servers can act as one database</h2>
+<p>Orders are split over three shards, so each holds part of the data. That is sharding. Each shard has two servers with the same orders, which is replication. Try this: crash shard0-a, the primary that holds order 7, mark order 7 as shipped, then recover the server.</p>
+<div class="row"><label for="num">Order</label><input type="number" id="num" min="1" max="40" value="7">
+<button id="find">Find it</button><button id="ship">Mark as shipped</button><button id="all">Find totals over 250</button><button id="add">Add an order</button><button id="reset">Start over</button></div>
+<div id="log" aria-live="polite"><code id="cmd"></code><p id="what"></p></div>
+<div class="app">Your program</div>
+<svg id="wires" viewBox="0 0 600 56" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0C300 36 100 20 100 56"/><path d="M300 0V56"/><path d="M300 0C300 36 500 20 500 56"/></svg>
+<div class="shards" id="shards"></div>
+<p>Each number is an order. An underlined number has been marked as shipped on that server.</p>
+</section>
+
+<section class="band">
+<h2>When to choose which</h2>
+<div class="two">
+<div><h3>A document database fits when</h3><ul><li>Records vary in shape, such as products with different details.</li><li>You usually read a whole thing at once, such as a user's profile.</li><li>The data or traffic may need to spread over many servers.</li></ul></div>
+<div><h3>SQL is often better when</h3><ul><li>The data is regular, with many links between tables.</li><li>You need strict rules, such as in accounting.</li></ul><p>The line isn't sharp. Many SQL databases can store documents, and some NoSQL databases support strict transactions.</p></div>
+</div>
+<h2 style="margin-top:48px">Words to know</h2>
+<dl>
+<div><dt>Document</dt><dd>One record, written as names and values.</dd></div>
+<div><dt>Collection</dt><dd>A group of documents, like users or orders.</dd></div>
+<div><dt>Hash</dt><dd>A calculation that turns an _id into a number, which picks the shard.</dd></div>
+<div><dt>Primary and replica</dt><dd>The primary takes reads and writes. The replica keeps a copy, ready to take over.</dd></div>
+<div><dt>Failover</dt><dd>A replica becomes the primary after a crash.</dd></div>
+<div><dt>Eventual consistency</dt><dd>Copies can disagree for a short time, but they catch up in the end.</dd></div>
+</dl>
+<p style="margin-top:28px;color:var(--soft)">The other kinds of NoSQL database are key-value, wide-column and graph. This page is a simulation with made-up data: it runs only in your browser, and nothing is sent to a real server.</p>
+</section>
+
+<script src="nosql.js"></script></body></html>
